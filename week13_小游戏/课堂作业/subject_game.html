@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>成语接龙 · 华文小助手（v2 · 情绪形象版）</title>
+<style>
+  :root{
+    --ink:#22332b; --paper:#eef6f0; --brand:#2f6b4f; --brand-2:#4f9d76;
+    --ok:#2e7d32; --bad:#c0472f; --info:#3d6ea8;
+  }
+  body{font-family:"Microsoft YaHei",sans-serif;text-align:center;margin:0;padding:18px 12px 40px;
+       background:linear-gradient(180deg,#eef6f0 0%,#e9f2ec 60%,#e3eee8 100%);color:var(--ink)}
+  h1{color:var(--brand);font-size:1.6em;margin:.2em 0 .6em;letter-spacing:.06em}
+  /* ---- 形象区：头像 + 气泡 ---- */
+  #stage{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:.4em auto 1em;max-width:640px}
+  #face{width:84px;height:84px;flex:0 0 auto;filter:drop-shadow(0 3px 5px rgba(0,0,0,.12));
+        transition:transform .18s ease}
+  #face.pop{transform:scale(1.08)}
+  #bubble{position:relative;background:#fff;border:2px solid var(--brand-2);border-radius:14px;
+          padding:10px 14px;text-align:left;max-width:420px;box-shadow:0 3px 8px rgba(0,0,0,.06)}
+  #bubble::before{content:"";position:absolute;left:-10px;bottom:16px;width:0;height:0;
+          border:8px solid transparent;border-right-color:var(--brand-2)}
+  #bubbleText{font-size:.98em;line-height:1.5}
+  #bubbleTag{margin-top:6px;font-size:.8em;color:#6b8a79;letter-spacing:.04em}
+  /* ---- 游戏区 ---- */
+  #box{font-size:2em;margin:.5em;letter-spacing:.2em;color:var(--brand)}
+  input{padding:.5em;font-size:1em;width:14em;border:2px solid #cfe3d6;border-radius:8px;outline:none}
+  input:focus{border-color:var(--brand-2)}
+  button{padding:.5em 1.2em;font-size:1em;background:var(--brand);color:#fff;border:none;
+         border-radius:8px;cursor:pointer;transition:background .15s}
+  button:hover{background:var(--brand-2)}
+  #tip{margin-top:1em;height:1.6em;font-weight:bold}
+  #score{color:#5b7a69}
+  #combo{color:var(--info);font-weight:bold}
+</style>
+</head>
+<body>
+<h1>成语接龙 · 华文小助手</h1>
+
+<!-- 改动①：新增形象区（头像 + 气泡 + 情绪标签） -->
+<div id="stage">
+  <img id="face" src="faces/explain.svg" alt="讲解">
+  <div id="bubble">
+    <div id="bubbleText">从「愚公移山」开始，接一个以「山」开头的成语吧。</div>
+    <div id="bubbleTag">情绪：讲解</div>
+  </div>
+</div>
+
+<div id="box">愚公移山</div>
+<input id="ans" placeholder="接一个成语（首字 = 上一成语尾字）" onkeydown="if(event.key==='Enter')check()">
+<button onclick="check()">提交</button>
+<p id="tip"></p>
+<p id="score">得分：0</p>
+<p id="combo">连击：0</p>
+
+<script>
+/* 改动②：成语库扩充（原来只有起始词，接两个就断） */
+const POOL = ["山明水秀","秀外慧中","中流砥柱","柱石之坚","坚如磐石","石破天惊","惊天动地",
+  "地大物博","博古通今","今非昔比","比翼双飞","飞黄腾达","达官贵人","人山人海",
+  "海阔天空","空前绝后","后来居上","上行下效","效犬马力","力挽狂澜","澜倒波随",
+  "随心所欲","欲擒故纵","纵虎归山","山高水长","长驱直入","入木三分","分秒必争",
+  "争先恐后","后生可畏","畏首畏尾","尾大不掉","掉以轻心","心旷神怡","怡然自得"];
+
+let last = "山";
+let score = 0;
+let combo = 0;                   // 改动③：连击计数
+let used = ["愚公移山"];
+
+/* 改动④：情绪标签 → 形象映射（沿用 W12 作业 2 的规则表） */
+const FACE_SRC = { 鼓励:"faces/encourage.svg", 讲解:"faces/explain.svg", 纠错:"faces/correct.svg" };
+const FACE_EMOJI = { 鼓励:"😊", 讲解:"🙂", 纠错:"😕" };
+let faceBroken = false;          // 图片加载失败 → 降级为纯文本气泡
+
+const faceEl = document.getElementById("face");
+faceEl.onerror = function(){      // 降级路径：素材缺失时不报错、不留空白
+  faceBroken = true;
+  faceEl.style.display = "none";
+};
+
+function setEmotion(tag, text){
+  document.getElementById("bubbleText").innerText = text;
+  const tagEl = document.getElementById("bubbleTag");
+  if(faceBroken){
+    tagEl.innerText = "情绪：" + tag + " " + FACE_EMOJI[tag] + "（图片缺失，已降级为文字）";
+  }else{
+    faceEl.src = FACE_SRC[tag];
+    faceEl.alt = tag;
+    tagEl.innerText = "情绪：" + tag;
+    faceEl.classList.add("pop");
+    setTimeout(function(){ faceEl.classList.remove("pop"); }, 180);
+  }
+}
+
+function hintFor(ch){
+  const cand = POOL.filter(function(w){ return w[0] === ch && used.indexOf(w) < 0; });
+  return cand.length ? "（可以试试「" + cand[0] + "」）" : "";
+}
+
+function check(){
+  const w = document.getElementById("ans").value.trim();
+  const tip = document.getElementById("tip");
+
+  if(!w){
+    tip.innerText = "请输入一个成语";
+    tip.style.color = "#c0472f";
+    combo = 0; document.getElementById("combo").innerText = "连击：0";
+    setEmotion("纠错", "还没输入就点提交了——先写一个四字成语再交。");
+    return;
+  }
+  if(w.length < 4){
+    tip.innerText = "成语一般为 4 个字，请检查";
+    tip.style.color = "#c0472f";
+    combo = 0; document.getElementById("combo").innerText = "连击：0";
+    setEmotion("讲解", "「" + w + "」只有 " + w.length + " 个字。成语一般是四个字，比如「山明水秀」。");
+    return;
+  }
+  if(used.indexOf(w) >= 0){
+    tip.innerText = "这个成语已经用过啦，换一个";
+    tip.style.color = "#c0472f";
+    combo = 0; document.getElementById("combo").innerText = "连击：0";
+    setEmotion("讲解", "「" + w + "」本轮已经用过了。换一个以「" + last + "」开头的试试" + hintFor(last));
+    return;
+  }
+  if(w[0] === last){
+    score += 10;
+    combo += 1;
+    if(combo % 3 === 0){ score += 5; }      // 连击奖励：每连对 3 个 +5
+    used.push(w);
+    tip.innerText = "✓ 接对了！";
+    tip.style.color = "#2e7d32";
+    last = w[w.length - 1];
+    document.getElementById("box").innerText = w;
+    document.getElementById("score").innerText = "得分：" + score;
+    document.getElementById("combo").innerText = "连击：" + combo;
+    document.getElementById("ans").value = "";
+    setEmotion("鼓励", "接得漂亮！尾字现在是「" + last + "」，再接一个以「" + last + "」开头的成语" + hintFor(last));
+  } else {
+    tip.innerText = "✗ 首字应为「" + last + "」";
+    tip.style.color = "#c0472f";
+    combo = 0; document.getElementById("combo").innerText = "连击：0";
+    setEmotion("纠错", "上一个成语的尾字是「" + last + "」，要用它开头。" + hintFor(last));
+  }
+}
+</script>
+</body>
+</html>
