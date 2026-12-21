@@ -12,7 +12,8 @@ import jieba
 import jieba.analyse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))          # 仓库根目录（weekpath.py 在哪）
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, ROOT)          # 仓库根目录（weekpath.py 在哪）
 import weekpath  # noqa: E402
 
 # jieba 首次导入会构建前缀词典，测速时把这段时间排除在外

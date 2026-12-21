@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>语音三段链路演示 · L0 能说 / L1 能听 / L2 打断</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f2f7f4;color:#22332b;margin:0;padding:24px}
+  h1{color:#2f6b4f;font-size:1.5em;margin:.2em 0 .1em}
+  .sub{color:#6b8a79;font-size:.9em;margin-bottom:18px}
+  .card{background:#fff;border:2px solid #cfe3d6;border-radius:14px;padding:18px 20px;max-width:760px;margin:0 auto 16px}
+  .states{display:flex;gap:10px;margin-bottom:14px}
+  .st{flex:1;text-align:center;padding:8px 4px;border-radius:999px;background:#eef4f0;color:#7a9a88;font-size:.85em;border:2px solid transparent}
+  .st.on{background:#2f6b4f;color:#fff;border-color:#2f6b4f}
+  .st.listen.on{background:#3d6ea8;border-color:#3d6ea8}
+  .st.think.on{background:#c58a1a;border-color:#c58a1a}
+  button{font-size:1em;padding:.55em 1.3em;margin-right:8px;border:none;border-radius:8px;cursor:pointer;color:#fff}
+  #btnSpeak{background:#2f6b4f}
+  #btnStop{background:#8a8f8c}
+  #btnBarge{background:#c0472f}
+  #log{font-family:Consolas,"Courier New",monospace;background:#0f1f17;color:#c7f0d8;border-radius:8px;
+       padding:12px 14px;margin-top:14px;height:150px;overflow:auto;font-size:.85em;line-height:1.7}
+  .hint{color:#6b8a79;font-size:.82em;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>语音三段链路演示</h1>
+<div class="sub">L0 能说（TTS 朗读，可听可停） · L2 打断（barge-in：立刻停播 + 丢弃旧回复 + 状态回 listening）</div>
+
+<div class="card">
+  <div class="states">
+    <div class="st listen" id="s-listen">listening 听</div>
+    <div class="st think" id="s-think">thinking 想</div>
+    <div class="st" id="s-speak">speaking 说</div>
+    <div class="st" id="s-idle">idle 空闲</div>
+  </div>
+
+  <button id="btnSpeak">▶ 朗读（TTS）</button>
+  <button id="btnStop">■ 停止</button>
+  <button id="btnBarge">✋ 打断（barge-in）</button>
+
+  <div class="hint">音频：<code>data/tts_demo.wav</code>（qwen3-tts-flash 合成，「大家好，我叫小明…」）</div>
+  <div id="log"></div>
+  <div class="hint">说明：真正的 L2 barge-in 需要接实时对话模型（WebSocket）；本页演示的是 M3 的取消语义——
+    打断时立刻停播、清空待播队列、状态切回 listening，并记录响应耗时。</div>
+</div>
+
+<audio id="tts" src="../../data/tts_demo.wav"></audio>
+<script>
+const audio = document.getElementById("tts");
+const logEl = document.getElementById("log");
+const states = {listening: document.getElementById("s-listen"), thinking: document.getElementById("s-think"),
+                speaking: document.getElementById("s-speak"), idle: document.getElementById("s-idle")};
+let state = "idle";
+let bargeStart = 0;
+
+function setState(s){
+  state = s;
+  Object.keys(states).forEach(k => states[k].classList.toggle("on", k === s));
+}
+function log(msg){
+  const t = new Date().toLocaleTimeString("zh-CN", {hour12:false}) + "." + String(new Date().getMilliseconds()).padStart(3,"0");
+  logEl.innerHTML += "[" + t + "] " + msg + "<br>";
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+setState("idle");
+log("就绪：idle");
+
+document.getElementById("btnSpeak").onclick = () => {
+  setState("speaking");
+  audio.currentTime = 0;
+  audio.play();
+  log("▶ 开始朗读（状态 → speaking）");
+};
+
+document.getElementById("btnStop").onclick = () => {
+  audio.pause();
+  audio.currentTime = 0;
+  setState("idle");
+  log("■ 已停止播放（状态 → idle）");
+};
+
+document.getElementById("btnBarge").onclick = () => {
+  const t0 = performance.now();
+  audio.pause();                 // 立刻停播
+  audio.currentTime = 0;         // 丢弃待播的旧回复
+  setState("listening");         // 状态切回 listening
+  const ms = (performance.now() - t0).toFixed(1);
+  log("✋ 打断成功：已停播 + 丢弃旧回复，状态 → listening（响应 " + ms + " ms）");
+};
+
+audio.onended = () => {
+  if (state === "speaking") { setState("idle"); log("朗读结束（状态 → idle）"); }
+};
+
+// 截图/演示用：?demo=1 自动「朗读 → 打断」，便于留痕
+if (location.search.indexOf("demo") >= 0) {
+  setTimeout(() => document.getElementById("btnSpeak").click(), 400);
+  setTimeout(() => document.getElementById("btnBarge").click(), 1600);
+}
+</script>
+</body>
+</html>
