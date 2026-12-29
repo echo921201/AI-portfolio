@@ -1,0 +1,20 @@
+﻿# P4 密钥红线自查（2026-12-23 18:01）
+# 讲义要求的两条命令：git status / git log --all -- .env
+
+=== git status（当前只列出改动，无 .env）===
+ M week06_双引擎/llm.py
+ M week12_低代码/课堂作业/system_prompt_情绪标签版.md
+ M week15_部署/app.py
+?? README.md
+?? week16_收官/
+?? 开源贡献记录.md
+?? 演示视频脚本_2分钟.md
+?? 路演材料_3分钟.md
+?? 项目报告.md
+
+=== git log --all --oneline -- .env ===
+（无任何 .env 提交记录）
+
+=== git ls-files | .env ===
+.env.example
+"week09_\345\267\245\345\205\267\350\260\203\347\224\250/.env.example"

@@ -48,20 +48,34 @@ class LocalEngine:
 
 
 class APIEngine:
+    """云端通道：优先用百炼 QWEN（qwen3.8-flash，W14 实测可用），没有 QWEN_API_KEY 才回退 DeepSeek。"""
+
     def __init__(self):
         self.client = None
+        self.model = None
 
     def _ensure_client(self):
         if self.client is None:
-            self.client = openai.OpenAI(
-                base_url="https://api.deepseek.com/v1",
-                api_key=os.getenv("DEEPSEEK_API_KEY"),
-            )
+            qkey = os.getenv("QWEN_API_KEY")
+            if qkey:
+                self.client = openai.OpenAI(
+                    base_url=os.getenv(
+                        "QWEN_BASE_URL",
+                        "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+                    api_key=qkey,
+                )
+                self.model = os.getenv("CLOUD_MODEL", "qwen3.8-flash")
+            else:
+                self.client = openai.OpenAI(
+                    base_url="https://api.deepseek.com/v1",
+                    api_key=os.getenv("DEEPSEEK_API_KEY"),
+                )
+                self.model = "deepseek-chat"
 
     def ask(self, prompt, temperature=0.7, max_tokens=800):
         self._ensure_client()
         r = self.client.chat.completions.create(
-            model="deepseek-chat",
+            model=self.model,
             messages=[{"role": "user", "content": prompt}],
             temperature=temperature,
             max_tokens=max_tokens,
